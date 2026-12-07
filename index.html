@@ -119,15 +119,15 @@
   <div id="dashboard-screen" class="hidden min-h-screen">
          <header class="bg-black text-white px-6 py-3 flex flex-wrap justify-between items-center shadow-lg border-b border-white/30 gap-4">
       <div class="flex flex-wrap items-center gap-6">
-        <div class="flex items-center gap-4">
-          <div class="flex flex-col items-center select-none py-0.5">
-            <div style="font-family: 'Montserrat', sans-serif;" class="text-2xl font-light leading-none tracking-tighter flex items-center -mb-1">
-              <span class="text-white">M</span><span class="text-red-600 -ml-1">A</span>
+               <div class="flex items-center">
+          <div class="flex flex-col items-center select-none py-1">
+            <div style="font-family: 'Montserrat', sans-serif;" class="text-3xl sm:text-4xl font-light leading-none tracking-tighter flex items-center -mb-1.5">
+              <span class="text-white">M</span><span class="text-red-600 -ml-1.5">A</span>
             </div>
-            <h1 style="font-family: 'Great Vibes', cursive;" class="text-3xl sm:text-4xl leading-none text-white font-normal px-1">Mônica ambientes</h1>
-                                 <div class="flex items-center gap-2 w-full mt-0.5">
+            <h1 style="font-family: 'Great Vibes', cursive;" class="text-4xl sm:text-5xl leading-none text-white font-normal px-2">Mônica ambientes</h1>
+            <div class="flex items-center gap-2.5 w-full mt-1">
               <span class="h-[1.5px] flex-1 bg-gradient-to-r from-transparent to-red-600"></span>
-              <svg class="w-7 h-3.5 text-white shrink-0" viewBox="0 0 64 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <svg class="w-9 h-4 text-white shrink-0" viewBox="0 0 64 32" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 16V10a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v6" />
                 <path d="M6 16a4 4 0 0 1 4 4v4h44v-4a4 4 0 0 1 4-4" />
                 <path d="M10 20h44" />
@@ -135,11 +135,10 @@
               </svg>
               <span class="h-[1.5px] flex-1 bg-gradient-to-l from-transparent to-red-600"></span>
             </div>
-
-
           </div>
-          <span id="user-badge" class="text-xs text-white/75 border-l border-white/25 pl-3">Carregando...</span>
+          <span id="user-badge" class="hidden"></span>
         </div>
+
 
         <nav class="flex flex-wrap gap-2">
           <button onclick="switchTab('orders')" id="tab-orders" class="px-3.5 py-1.5 rounded text-sm font-medium bg-red-600 text-white transition">Pedidos</button>
