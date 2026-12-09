@@ -624,6 +624,11 @@
           <select id="pay-method" class="border rounded-lg p-2 bg-white"><option value="pix">PIX</option><option value="dinheiro">Dinheiro</option><option value="cartao_credito">Crédito</option><option value="cartao_debito">Débito</option></select>
           <button type="submit" class="bg-emerald-600 text-white font-semibold px-4 py-2 rounded-lg">Registrar Pagamento</button>
         </form>
+                  <form id="discount-form" class="flex flex-wrap gap-2 items-center pt-2 border-t border-emerald-200 text-sm">
+            <input type="text" inputmode="numeric" id="det-discount-amount" placeholder="Desconto (R$) 0,00" required class="border border-amber-300 rounded-lg p-2 bg-white w-40 money-mask">
+            <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2 rounded-lg">Aplicar Desconto</button>
+          </form>
+
                 <div class="pt-2 border-t border-emerald-200">
           <span class="text-xs font-semibold text-emerald-900 block mb-1">Pagamentos Registrados:</span>
           <ul id="det-payments-list" class="space-y-1 text-xs"></ul>
@@ -1062,6 +1067,30 @@ window.openOrderDetails = openOrderDetails;
       if (error) return alert(error.message);
       e.target.reset(); await loadDashboardData(); openOrderDetails(activeOrderId);
     });
+          document.getElementById('discount-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeOrderFull) return;
+      const discVal = parseMoneyBR(document.getElementById('det-discount-amount').value);
+      if (discVal <= 0) return alert('Informe um valor de desconto válido.');
+      const currentTotal = Number(activeOrderFull.total_price || 0);
+      if (discVal > currentTotal) return alert('O desconto não pode ser maior que o total do pedido.');
+
+      const newTotal = currentTotal - discVal;
+      const oldDetails = (activeOrderFull.details || '').trim();
+      const note = `Desconto concedido: ${formatBRL(discVal)}`;
+      const updatedDetails = oldDetails ? `${oldDetails}\n${note}` : note;
+
+      const { error } = await sb.from('manufacturing_orders').update({
+        total_price: newTotal,
+        details: updatedDetails
+      }).eq('id', activeOrderFull.id);
+
+      if (error) return alert('Erro ao aplicar desconto: ' + error.message);
+      document.getElementById('det-discount-amount').value = '';
+      await loadDashboardData();
+      openOrderDetails(activeOrderFull.id);
+    });
+
 
     document.getElementById('upload-photo-form').addEventListener('submit', async (e) => {
       e.preventDefault();
