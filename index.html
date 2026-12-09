@@ -409,6 +409,14 @@
                    
                 </thead>
                 <tbody id="sales-table-body" class="divide-y"></tbody>
+                              <tfoot class="bg-slate-100 border-t-2 border-slate-300 font-bold text-slate-900">
+                <tr>
+                  <td colspan="4" class="py-3 px-2 text-right uppercase text-xs tracking-wider text-slate-600">Total Geral Vendido no Período:</td>
+                  <td id="sales-table-foot-total" class="py-3 px-2 text-right text-base text-emerald-700">R$ 0,00</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+
               </table>
                             </div>
             </div>
@@ -1081,6 +1089,9 @@ window.openOrderDetails = openOrderDetails;
       document.getElementById('sales-total-revenue').textContent = formatBRL(totalRev);
       document.getElementById('sales-total-count').textContent = count;
       document.getElementById('sales-avg-ticket').textContent = formatBRL(avg);
+               const footTotalEl = document.getElementById('sales-table-foot-total');
+      if (footTotalEl) footTotalEl.textContent = formatBRL(totalRev);
+
 
       document.getElementById('sales-table-body').innerHTML = items.length
         ? items.map(it => {
