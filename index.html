@@ -324,11 +324,13 @@
           </div>
         </div>
 
-        <div class="grid md:grid-cols-3 gap-4">
-          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-emerald-500"><span class="text-xs uppercase text-slate-500 font-semibold">Entradas</span><p id="fin-total-income" class="text-2xl font-bold text-emerald-600 mt-1">R$ 0,00</p></div>
-          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-red-500"><span class="text-xs uppercase text-slate-500 font-semibold">Saídas</span><p id="fin-total-expense" class="text-2xl font-bold text-red-600 mt-1">R$ 0,00</p></div>
-          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-amber-500"><span class="text-xs uppercase text-slate-500 font-semibold">Saldo Líquido</span><p id="fin-net-balance" class="text-2xl font-bold text-slate-900 mt-1">R$ 0,00</p></div>
+                     <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-emerald-500"><span class="text-xs uppercase text-slate-500 font-semibold">Entradas</span><p id="fin-total-income" class="text-2xl font-bold text-emerald-700 mt-1">R$ 0,00</p></div>
+          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-red-500"><span class="text-xs uppercase text-slate-500 font-semibold">Saídas</span><p id="fin-total-expense" class="text-2xl font-bold text-red-700 mt-1">R$ 0,00</p></div>
+          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-amber-500"><span class="text-xs uppercase text-slate-500 font-semibold">Saldo Líquido</span><p id="fin-net-balance" class="text-2xl font-bold text-slate-800 mt-1">R$ 0,00</p></div>
+          <div class="bg-white p-5 rounded-xl shadow border-l-4 border-blue-600"><span class="text-xs uppercase text-slate-500 font-semibold">A Receber (Clientes)</span><p id="fin-receivable" class="text-2xl font-bold text-blue-700 mt-1">R$ 0,00</p></div>
         </div>
+
         <div class="grid md:grid-cols-3 gap-6">
           <div class="bg-white rounded-xl shadow p-6 h-fit">
             <h3 class="text-md font-bold text-slate-800 mb-4">Lançar Despesa</h3>
@@ -341,13 +343,31 @@
               </div>
               <div><label class="block font-medium mb-1">Data</label><input type="date" id="exp-date" required class="w-full border rounded-lg p-2"></div>
               <button type="submit" class="w-full bg-red-600 text-white font-semibold py-2 rounded-lg">Registrar Saída</button>
-            </form>
+                   <div class="md:col-span-2 bg-white rounded-xl shadow p-6">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+            <h3 class="text-lg font-bold text-slate-800">Movimentações</h3>
+            <select id="fin-type-filter" onchange="loadFinanceData()" class="border rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-slate-50 text-slate-700">
+              <option value="all">Todos os Lançamentos</option>
+              <option value="income">Somente Entradas</option>
+              <option value="expense">Somente Saídas</option>
+            </select>
           </div>
-          <div class="md:col-span-2 bg-white rounded-xl shadow p-6">
-            <h3 class="text-lg font-bold text-slate-800 mb-4">Movimentações</h3>
+          <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
-              <thead><tr class="border-b text-xs uppercase text-slate-500"><th class="py-3 px-2">Data</th><th class="py-3 px-2">Descrição</th><th class="py-3 px-2">Categoria</th><th class="py-3 px-2 text-right">Valor</th></tr></thead>
+              <thead>
+                <tr class="border-b text-xs uppercase text-slate-500">
+                  <th class="py-3 px-2">Data</th>
+                  <th class="py-3 px-2">Descrição</th>
+                  <th class="py-3 px-2">Categoria</th>
+                  <th class="py-3 px-2 text-right">Valor</th>
+                  <th class="py-3 px-2 text-right">Ações</th>
+                </tr>
+              </thead>
               <tbody id="finance-table-body" class="divide-y text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+
             </table>
           </div>
         </div>
@@ -1325,10 +1345,11 @@ window.openOrderDetails = openOrderDetails;
     });
 
 
-    async function loadFinanceData() {
+     async function loadFinanceData() {
       const monthFilter = document.getElementById('fin-month-filter');
       if (monthFilter && !monthFilter.value) monthFilter.value = new Date().toISOString().slice(0, 7);
       const monthVal = monthFilter?.value;
+      const typeFilter = document.getElementById('fin-type-filter')?.value || 'all';
 
       let query = sb.from('financial_transactions').select('*').order('transaction_date', { ascending: false });
       let totalSoldMonth = 0;
@@ -1347,30 +1368,61 @@ window.openOrderDetails = openOrderDetails;
           .gte('created_at', `${startStr}T00:00:00`)
           .lte('created_at', `${endStr}T23:59:59`);
         const { data: directMonth } = await sb.from('financial_transactions')
-          .select('amount')
+          .select('description, amount')
           .eq('type', 'income')
           .eq('category', 'venda_direta')
           .gte('transaction_date', startStr)
           .lte('transaction_date', endStr);
 
-        totalSoldMonth = (ordersMonth || []).reduce((a, b) => a + Number(b.total_price || 0), 0)
-          + (directMonth || []).reduce((a, b) => a + Number(b.amount || 0), 0);
+        const directTotal = (directMonth || []).reduce((acc, s) => {
+          const mTot = (s.description || '').match(/\[Total:\s*([\d.,]+)\]/);
+          return acc + (mTot ? parseMoneyBR(mTot[1]) : Number(s.amount || 0));
+        }, 0);
+
+        totalSoldMonth = (ordersMonth || []).reduce((a, b) => a + Number(b.total_price || 0), 0) + directTotal;
       } else {
         query = query.limit(100);
       }
 
       const { data: txs } = await query;
       let inc = 0, exp = 0;
-      document.getElementById('finance-table-body').innerHTML = (txs || []).map(t => {
-        const v = Number(t.amount);
+      (txs || []).forEach(t => {
+        const v = Number(t.amount || 0);
         if (t.type === 'income') inc += v; else exp += v;
-        return `<tr><td class="py-2 px-2">${t.transaction_date ? new Date(t.transaction_date + 'T00:00:00').toLocaleDateString('pt-BR') : '-'}</td><td class="py-2 px-2">${t.description}</td><td class="py-2 px-2">${t.category}</td><td class="py-2 px-2 text-right font-semibold ${t.type==='income'?'text-emerald-600':'text-red-600'}">${formatBRL(v)}</td></tr>`;
-      }).join('');
+      });
+
+      const visibleTxs = (txs || []).filter(t => {
+        if (Number(t.amount || 0) <= 0) return false;
+        if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+        return true;
+      });
+
+      document.getElementById('finance-table-body').innerHTML = visibleTxs.length
+        ? visibleTxs.map(t => {
+            const v = Number(t.amount || 0);
+            const cleanDesc = (t.description || '').replace(/\s*\[Total:\s*[\d.,]+\]/g, '').trim();
+            return `<tr>
+              <td class="py-2 px-2">${t.transaction_date ? new Date(t.transaction_date + 'T00:00:00').toLocaleDateString('pt-BR') : '-'}</td>
+              <td class="py-2 px-2 font-medium">${cleanDesc}</td>
+              <td class="py-2 px-2 text-xs uppercase text-slate-500">${t.category || '-'}</td>
+              <td class="py-2 px-2 text-right font-bold ${t.type === 'income' ? 'text-emerald-700' : 'text-red-700'}">${t.type === 'income' ? '+' : '-'} ${formatBRL(v)}</td>
+              <td class="py-2 px-2 text-right">
+                <div class="inline-flex items-center gap-1.5 justify-end">
+                  <button onclick="editFinanceTx('${t.id}')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-semibold px-2 py-1 rounded">✏️</button>
+                  <button onclick="deleteFinanceTx('${t.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[11px] font-semibold px-2 py-1 rounded">🗑️</button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')
+        : '<tr><td colspan="5" class="py-4 text-center text-slate-400">Nenhuma movimentação neste filtro.</td></tr>';
 
       const netProfit = inc - exp;
+      const receivable = Math.max(0, (totalSoldMonth || inc) - inc);
       document.getElementById('fin-total-income').textContent = formatBRL(inc);
       document.getElementById('fin-total-expense').textContent = formatBRL(exp);
       document.getElementById('fin-net-balance').textContent = formatBRL(netProfit);
+      const recEl = document.getElementById('fin-receivable');
+      if (recEl) recEl.textContent = formatBRL(receivable);
 
       const baseMax = Math.max(totalSoldMonth, inc, exp, 1);
       document.getElementById('dash-sold-val').textContent = formatBRL(totalSoldMonth || inc);
@@ -1383,6 +1435,38 @@ window.openOrderDetails = openOrderDetails;
       const margin = inc > 0 ? Math.round((netProfit / inc) * 100) : 0;
       document.getElementById('fin-profit-margin').textContent = `Margem Líquida: ${margin}%`;
     }
+
+    window.editFinanceTx = async function(id) {
+      const { data: t } = await sb.from('financial_transactions').select('*').eq('id', id).single();
+      if (!t) return;
+      const cleanDesc = (t.description || '').replace(/\s*\[Total:\s*[\d.,]+\]/g, '').trim();
+      const newDesc = prompt('Descrição do lançamento:', cleanDesc);
+      if (newDesc === null) return;
+      const newValStr = prompt('Valor (R$):', formatMoneyInputStr(Number(t.amount || 0)));
+      if (newValStr === null) return;
+      const newDate = prompt('Data (AAAA-MM-DD):', t.transaction_date || new Date().toISOString().slice(0, 10));
+      if (newDate === null) return;
+
+      const { error } = await sb.from('financial_transactions').update({
+        description: newDesc.trim(),
+        amount: parseMoneyBR(newValStr),
+        transaction_date: newDate.trim()
+      }).eq('id', id);
+      if (error) return alert('Erro ao editar lançamento: ' + error.message);
+      loadFinanceData();
+      loadSalesData();
+      loadDashboardData();
+    };
+
+    window.deleteFinanceTx = async function(id) {
+      if (!confirm('Tem certeza que deseja excluir esta movimentação?')) return;
+      const { error } = await sb.from('financial_transactions').delete().eq('id', id);
+      if (error) return alert('Erro ao excluir: ' + error.message);
+      loadFinanceData();
+      loadSalesData();
+      loadDashboardData();
+    };
+
     async function loadBoletos() {
       const { data: list } = await sb.from('boletos').select('*').order('due_date', { ascending: true });
       const boletos = list || [];
