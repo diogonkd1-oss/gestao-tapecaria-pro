@@ -1165,7 +1165,7 @@ window.openOrderDetails = openOrderDetails;
       }).eq('id', activeOrderFull.id);
 
 
-      }).eq('id', activeOrderId);
+      
       if (error) return alert('Erro ao salvar: ' + error.message);
       document.getElementById('edit-order-form').classList.add('hidden');
       await loadDashboardData();
