@@ -341,8 +341,40 @@
                <div><label class="block font-medium mb-1">Valor (R$)</label><input type="text" inputmode="numeric" placeholder="0,00" id="exp-amount" required class="w-full border rounded-lg p-2 money-mask"></div>
 
               </div>
-              <div><label class="block font-medium mb-1">Data</label><input type="date" id="exp-date" required class="w-full border rounded-lg p-2"></div>
-              <button type="submit" class="w-full bg-red-600 text-white font-semibold py-2 rounded-lg">Registrar Saída</button>
+                       <div><label class="block font-medium mb-1">Data / Vencimento</label><input type="date" id="exp-date" required class="w-full border rounded-lg p-2"></div>
+          <label class="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 p-2.5 rounded-lg cursor-pointer">
+            <input type="checkbox" id="exp-is-boleto" class="rounded text-amber-600">
+            Agendar boleto/conta futura (só desconta do caixa no dia do pagamento)
+          </label>
+          <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-lg">Registrar Saída / Boleto</button>
+        </form>
+      </div>
+
+      <!-- QUADRO DE BOLETOS / CONTAS A VENCER -->
+      <div class="md:col-span-3 bg-white rounded-xl shadow p-6 border-t-4 border-amber-500 order-first">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">📅 Boletos e Contas a Vencer (Por Ordem de Vencimento)</h3>
+            <p class="text-xs text-slate-500">Contas agendadas ficam listadas aqui e <strong>não descontam das Saídas</strong> até você clicar em <strong>Pagar</strong>.</p>
+          </div>
+          <span id="boletos-pending-total" class="text-sm font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">Total a Pagar: R$ 0,00</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b text-xs uppercase text-slate-500">
+                <th class="py-2 px-2">Vencimento</th>
+                <th class="py-2 px-2">Prazo / Status</th>
+                <th class="py-2 px-2">Descrição</th>
+                <th class="py-2 px-2 text-right">Valor</th>
+                <th class="py-2 px-2 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="boletos-table-body" class="divide-y"></tbody>
+          </table>
+        </div>
+      </div>
+
                    <div class="md:col-span-2 bg-white rounded-xl shadow p-6">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
             <h3 class="text-lg font-bold text-slate-800">Movimentações</h3>
@@ -518,10 +550,13 @@
             <label class="text-xs flex items-center gap-1 cursor-pointer"><input type="checkbox" id="is-new-customer" onchange="toggleCustomerMode()"> Novo cliente</label>
           </div>
           <div id="existing-customer-box"><select id="order-customer-select" class="w-full border rounded-lg p-2 bg-white"></select></div>
-          <div id="new-customer-box" class="hidden grid grid-cols-2 gap-3">
-            <input type="text" id="new-cust-name" placeholder="Nome completo *" class="border rounded-lg p-2">
-            <input type="text" id="new-cust-phone" placeholder="Telefone / WhatsApp" class="border rounded-lg p-2">
+                  <div id="new-customer-box" class="hidden grid md:grid-cols-2 gap-3">
+            <input type="text" id="new-cust-name" placeholder="Nome completo *" class="border rounded-lg p-2 bg-white">
+            <input type="text" id="new-cust-phone" placeholder="Telefone / WhatsApp" class="border rounded-lg p-2 bg-white">
+            <input type="text" id="new-cust-cpf" placeholder="CPF ou CNPJ" class="border rounded-lg p-2 bg-white">
+            <input type="text" id="new-cust-address" placeholder="Endereço completo (Rua, Nº, Bairro, Cidade)" class="border rounded-lg p-2 bg-white">
           </div>
+
         </div>          <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Vendeu (Vendedor/a)</label>
             <input type="text" id="order-seller" placeholder="Ex: Mônica / Diógenes" class="w-full border rounded-lg p-2 text-sm">
@@ -1384,18 +1419,73 @@ window.openOrderDetails = openOrderDetails;
         query = query.limit(100);
       }
 
-      const { data: txs } = await query;
+          const { data: txs } = await query;
+      const { data: pendingBoletos } = await sb.from('financial_transactions')
+        .select('*')
+        .eq('type', 'expense')
+        .eq('category', 'boleto_pendente')
+        .order('transaction_date', { ascending: true });
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayMs = new Date(todayStr + 'T00:00:00').getTime();
+      const totalBoletosPending = (pendingBoletos || []).reduce((acc, b) => acc + Number(b.amount || 0), 0);
+      const bolTotEl = document.getElementById('boletos-pending-total');
+      if (bolTotEl) bolTotEl.textContent = `Total a Pagar: ${formatBRL(totalBoletosPending)}`;
+
+      const bolBodyEl = document.getElementById('boletos-table-body');
+      if (bolBodyEl) {
+        bolBodyEl.innerHTML = (pendingBoletos || []).length
+          ? pendingBoletos.map(b => {
+              const dueMs = new Date(b.transaction_date + 'T00:00:00').getTime();
+              const diffDays = Math.round((dueMs - todayMs) / 86400000);
+              let badge = '';
+              if (diffDays < 0) badge = `<span class="bg-red-100 text-red-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Vencido há ${Math.abs(diffDays)}d</span>`;
+              else if (diffDays === 0) badge = `<span class="bg-red-600 text-white font-bold text-[11px] px-2 py-0.5 rounded-full">Vence HOJE</span>`;
+              else if (diffDays <= 3) badge = `<span class="bg-amber-100 text-amber-800 font-bold text-[11px] px-2 py-0.5 rounded-full">Faltam ${diffDays}d</span>`;
+              else badge = `<span class="bg-slate-100 text-slate-700 font-semibold text-[11px] px-2 py-0.5 rounded-full">Faltam ${diffDays}d</span>`;
+
+              return `<tr>
+                <td class="py-2.5 px-2 font-semibold">${new Date(b.transaction_date + 'T00:00:00').toLocaleDateString('pt-BR')}</td>
+                <td class="py-2.5 px-2">${badge}</td>
+                <td class="py-2.5 px-2 font-medium text-slate-800">${b.description || 'Boleto'}</td>
+                <td class="py-2.5 px-2 text-right font-bold text-amber-800">${formatBRL(b.amount)}</td>
+                <td class="py-2.5 px-2 text-right">
+                  <div class="inline-flex items-center gap-1.5 justify-end">
+                    <button onclick="payScheduledBoleto('${b.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded">✓ Pagar</button>
+                    <button onclick="deleteFinanceTx('${b.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[11px] font-semibold px-2 py-1 rounded">🗑️</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')
+          : '<tr><td colspan="5" class="py-3 text-center text-slate-400 text-xs">Nenhum boleto agendado pendente.</td></tr>';
+      }
+
       let inc = 0, exp = 0;
       (txs || []).forEach(t => {
+        if (t.category === 'boleto_pendente') return;
         const v = Number(t.amount || 0);
         if (t.type === 'income') inc += v; else exp += v;
       });
 
       const visibleTxs = (txs || []).filter(t => {
+        if (t.category === 'boleto_pendente') return false;
         if (Number(t.amount || 0) <= 0) return false;
+            window.payScheduledBoleto = async function(id) {
+      if (!confirm('Confirmar pagamento deste boleto hoje? O valor passará a contar nas Saídas do caixa na data de hoje.')) return;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const { error } = await sb.from('financial_transactions').update({
+        category: 'boleto_pago',
+        transaction_date: todayStr
+      }).eq('id', id);
+      if (error) return alert('Erro ao baixar boleto: ' + error.message);
+      loadFinanceData();
+      loadDashboardData();
+    };
+
         if (typeFilter !== 'all' && t.type !== typeFilter) return false;
         return true;
       });
+
 
       document.getElementById('finance-table-body').innerHTML = visibleTxs.length
         ? visibleTxs.map(t => {
@@ -1572,12 +1662,21 @@ window.openOrderDetails = openOrderDetails;
     }
 
 
-    document.getElementById('expense-form')?.addEventListener('submit', async (e) => {
+      document.getElementById('expense-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const { error } = await sb.from('financial_transactions').insert({ type: 'expense', category: document.getElementById('exp-category').value, description: document.getElementById('exp-desc').value, amount: parseMoneyBR(document.getElementById('exp-amount').value), transaction_date: document.getElementById('exp-date').value });
+      const isBoleto = document.getElementById('exp-is-boleto')?.checked;
+      const { error } = await sb.from('financial_transactions').insert({
+        type: 'expense',
+        category: isBoleto ? 'boleto_pendente' : document.getElementById('exp-category').value,
+        description: document.getElementById('exp-desc').value.trim(),
+        amount: parseMoneyBR(document.getElementById('exp-amount').value),
+        transaction_date: document.getElementById('exp-date').value
+      });
       if (error) return alert(error.message);
-      e.target.reset(); loadFinanceData();
+      e.target.reset();
+      loadFinanceData();
     });
+
     function addNewOrderItemRow(desc = '', qty = 1, unitPrice = '') {
       const container = document.getElementById('new-items-list');
       if (!container) return;
@@ -1638,15 +1737,24 @@ window.openOrderDetails = openOrderDetails;
 
       try {
         let custId = null, custName = '';
-        if (document.getElementById('is-new-customer').checked) {
+               if (document.getElementById('is-new-customer').checked) {
           custName = document.getElementById('new-cust-name').value.trim();
-          const { data: nc, error: ce } = await sb.from('customers').insert({ full_name: custName, phone: document.getElementById('new-cust-phone').value }).select().single();
+          const cPhone = document.getElementById('new-cust-phone')?.value.trim() || '';
+          const cCpf = document.getElementById('new-cust-cpf')?.value.trim() || '';
+          const cAddr = document.getElementById('new-cust-address')?.value.trim() || '';
+          const { data: nc, error: ce } = await sb.from('customers').insert({ full_name: custName, phone: cPhone }).select().single();
           if (ce) throw ce; custId = nc.id;
-        } else { const sel = document.getElementById('order-customer-select'); custId = sel.value || null; custName = sel.options[sel.selectedIndex]?.dataset?.name || 'Cliente'; }
+          const extraCust = [cCpf ? `CPF/CNPJ: ${cCpf}` : '', cAddr ? `Endereço: ${cAddr}` : '', cPhone ? `Tel: ${cPhone}` : ''].filter(Boolean).join(' • ');
+          if (extraCust) {
+            const detEl = document.getElementById('order-details');
+            detEl.value = detEl.value.trim() ? `${extraCust}\n${detEl.value.trim()}` : extraCust;
+          }
+        } else { const sel = document.getElementById('order-customer-select'); custId = sel.value || null; custName = sel.options[sel.selectedIndex]?.dataset?.name || ''; }
 
         const { data: no, error: oe } = await sb.from('manufacturing_orders').insert({ customer_id: custId, customer_name: custName, seller_name: document.getElementById('order-seller')?.value.trim() || '',
- product_description: document.getElementById('order-desc').value, payment_terms: document.getElementById('order-payment-terms')?.value.trim() || '',
- details: document.getElementById('order-details').value, due_date: document.getElementById('order-due-date').value || null, status: document.getElementById('order-status').value, total_price: parseMoneyBR(document.getElementById('order-total-price').value) || 0 }).select().single();
+          product_description: document.getElementById('order-desc').value, payment_terms: document.getElementById('order-payment-terms')?.value.trim() || '',
+          details: document.getElementById('order-details').value, due_date: document.getElementById('order-due-date').value || null, status: document.getElementById('order-status').value,
+
         if (oe) throw oe;
 
         for (const row of document.querySelectorAll('.material-row')) {
