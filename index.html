@@ -1753,7 +1753,8 @@ window.openOrderDetails = openOrderDetails;
 
         const { data: no, error: oe } = await sb.from('manufacturing_orders').insert({ customer_id: custId, customer_name: custName, seller_name: document.getElementById('order-seller')?.value.trim() || '',
           product_description: document.getElementById('order-desc').value, payment_terms: document.getElementById('order-payment-terms')?.value.trim() || '',
-          details: document.getElementById('order-details').value, due_date: document.getElementById('order-due-date').value || null, status: document.getElementById('order-status').value,
+               details: document.getElementById('order-details').value, due_date: document.getElementById('order-due-date').value || null, status: document.getElementById('order-status').value, total_price: parseMoneyBR(document.getElementById('order-total-price').value) }).select().single();
+
 
         if (oe) throw oe;
 
