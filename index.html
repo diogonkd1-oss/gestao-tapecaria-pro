@@ -650,6 +650,12 @@
           <div><label class="block font-medium mb-1">Cliente</label><input type="text" id="edit-cust-name" required class="w-full border rounded-lg p-2 bg-white"></div>
           <div><label class="block font-medium mb-1">Entrega</label><input type="date" id="edit-due-date" class="w-full border rounded-lg p-2 bg-white"></div>
         </div>
+                  <div class="grid md:grid-cols-3 gap-3">
+            <div><label class="block font-medium mb-1">Telefone / WhatsApp</label><input type="text" id="edit-cust-phone" placeholder="(62) 99999-9999" class="w-full border rounded-lg p-2 bg-white"></div>
+            <div><label class="block font-medium mb-1">CPF ou CNPJ</label><input type="text" id="edit-cust-cpf" placeholder="000.000.000-00" class="w-full border rounded-lg p-2 bg-white"></div>
+            <div><label class="block font-medium mb-1">Endereço Completo</label><input type="text" id="edit-cust-address" placeholder="Rua, Nº, Bairro, Cidade" class="w-full border rounded-lg p-2 bg-white"></div>
+          </div>
+
                  <div class="bg-white p-3.5 rounded-lg border border-amber-200 space-y-2.5">
             <div class="flex flex-wrap justify-between items-center gap-2">
               <label class="text-xs font-bold uppercase text-slate-700">Itens / Serviços do Pedido e Valores Unitários</label>
@@ -1098,15 +1104,26 @@ window.openOrderDetails = openOrderDetails;
       const form = document.getElementById('edit-order-form');
       form.classList.toggle('hidden');
       if (!form.classList.contains('hidden') && activeOrderFull) {
-        document.getElementById('edit-cust-name').value = activeOrderFull.customer_name || '';
-              document.getElementById('edit-payment-terms').value = activeOrderFull.payment_terms || '';
+               document.getElementById('edit-cust-name').value = activeOrderFull.customer_name || '';
+        const custObj = (typeof cachedCustomers !== 'undefined' ? cachedCustomers : []).find(c => c.id === activeOrderFull.customer_id);
+        const rawDet = activeOrderFull.details || '';
+        const linesDet = rawDet.split('\n');
+        const firstLine = linesDet[0] || '';
+        const hasCustHeader = /CPF\/CNPJ:|Endereço:|Tel:/i.test(firstLine);
+        const cpfM = firstLine.match(/CPF\/CNPJ:\s*([^•\n]+)/i);
+        const addrM = firstLine.match(/Endereço:\s*([^•\n]+)/i);
+        const telM = firstLine.match(/Tel:\s*([^•\n]+)/i);
+        if (document.getElementById('edit-cust-phone')) document.getElementById('edit-cust-phone').value = (telM ? telM[1].trim() : '') || custObj?.phone || '';
+        if (document.getElementById('edit-cust-cpf')) document.getElementById('edit-cust-cpf').value = cpfM ? cpfM[1].trim() : '';
+        if (document.getElementById('edit-cust-address')) document.getElementById('edit-cust-address').value = addrM ? addrM[1].trim() : '';
 
+        document.getElementById('edit-payment-terms').value = activeOrderFull.payment_terms || '';
         document.getElementById('edit-due-date').value = activeOrderFull.due_date || '';
         document.getElementById('edit-desc').value = activeOrderFull.product_description || '';
-                document.getElementById('edit-total-price').value = formatMoneyInputStr(activeOrderFull.total_price || 0);
+        document.getElementById('edit-total-price').value = formatMoneyInputStr(activeOrderFull.total_price || 0);
+        document.getElementById('edit-details').value = hasCustHeader ? linesDet.slice(1).join('\n').trim() : rawDet;
+        renderEditItemsFromOrder(activeOrderFull.product_description, activeOrderFull.total_price);
 
-        document.getElementById('edit-details').value = activeOrderFull.details || '';
-                renderEditItemsFromOrder(activeOrderFull.product_description, activeOrderFull.total_price);
 
       }
     }
@@ -1115,13 +1132,38 @@ window.openOrderDetails = openOrderDetails;
       e.preventDefault();
             recalcEditTotal();
 
+           const newCustName = document.getElementById('edit-cust-name').value.trim();
+      const newCustPhone = document.getElementById('edit-cust-phone')?.value.trim() || '';
+      const newCustCpf = document.getElementById('edit-cust-cpf')?.value.trim() || '';
+      const newCustAddr = document.getElementById('edit-cust-address')?.value.trim() || '';
+      const rawTechDetails = document.getElementById('edit-details').value.trim();
+
+      if (activeOrderFull.customer_id) {
+        await sb.from('customers').update({
+          full_name: newCustName,
+          phone: newCustPhone
+        }).eq('id', activeOrderFull.customer_id);
+      }
+
+      const custHeader = [
+        newCustCpf ? `CPF/CNPJ: ${newCustCpf}` : '',
+        newCustAddr ? `Endereço: ${newCustAddr}` : '',
+        newCustPhone ? `Tel: ${newCustPhone}` : ''
+      ].filter(Boolean).join(' • ');
+
+      const finalDetails = custHeader
+        ? (rawTechDetails ? `${custHeader}\n${rawTechDetails}` : custHeader)
+        : rawTechDetails;
+
       const { error } = await sb.from('manufacturing_orders').update({
-        customer_name: document.getElementById('edit-cust-name').value.trim(),
+        customer_name: newCustName,
         due_date: document.getElementById('edit-due-date').value || null,
         product_description: document.getElementById('edit-desc').value.trim(),
         total_price: parseMoneyBR(document.getElementById('edit-total-price').value) || 0,
-        details: document.getElementById('edit-details').value.trim(),
+        details: finalDetails,
         payment_terms: document.getElementById('edit-payment-terms').value.trim()
+      }).eq('id', activeOrderFull.id);
+
 
       }).eq('id', activeOrderId);
       if (error) return alert('Erro ao salvar: ' + error.message);
