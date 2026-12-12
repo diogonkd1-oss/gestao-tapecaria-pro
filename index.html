@@ -222,7 +222,8 @@
       <section id="boleto-alerts-container" class="hidden owner-only bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-lg">
         <div class="flex justify-between items-center mb-1">
           <h2 class="text-amber-900 font-bold text-sm uppercase">🔔 Alerta de Vencimento de Boletos</h2>
-          <button onclick="switchTab('finance')" class="text-xs font-bold text-amber-800 underline">Ver Boletos</button>
+                   <button onclick="switchTab('finance'); setTimeout(() => document.getElementById('boletos-table-body')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150)" class="text-xs font-bold text-amber-800 underline">Ver Boletos</button>
+
         </div>
         <ul id="boleto-alerts-list" class="text-sm text-amber-800 space-y-1"></ul>
       </section>
@@ -1482,47 +1483,7 @@ window.openOrderDetails = openOrderDetails;
         query = query.limit(100);
       }
 
-          const { data: txs } = await query;
-      const { data: pendingBoletos } = await sb.from('financial_transactions')
-        .select('*')
-        .eq('type', 'expense')
-        .eq('category', 'boleto_pendente')
-        .order('transaction_date', { ascending: true });
-
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const todayMs = new Date(todayStr + 'T00:00:00').getTime();
-      const totalBoletosPending = (pendingBoletos || []).reduce((acc, b) => acc + Number(b.amount || 0), 0);
-      const bolTotEl = document.getElementById('boletos-pending-total');
-      if (bolTotEl) bolTotEl.textContent = `Total a Pagar: ${formatBRL(totalBoletosPending)}`;
-
-      const bolBodyEl = document.getElementById('boletos-table-body');
-      if (bolBodyEl) {
-        bolBodyEl.innerHTML = (pendingBoletos || []).length
-          ? pendingBoletos.map(b => {
-              const dueMs = new Date(b.transaction_date + 'T00:00:00').getTime();
-              const diffDays = Math.round((dueMs - todayMs) / 86400000);
-              let badge = '';
-              if (diffDays < 0) badge = `<span class="bg-red-100 text-red-700 font-bold text-[11px] px-2 py-0.5 rounded-full">Vencido há ${Math.abs(diffDays)}d</span>`;
-              else if (diffDays === 0) badge = `<span class="bg-red-600 text-white font-bold text-[11px] px-2 py-0.5 rounded-full">Vence HOJE</span>`;
-              else if (diffDays <= 3) badge = `<span class="bg-amber-100 text-amber-800 font-bold text-[11px] px-2 py-0.5 rounded-full">Faltam ${diffDays}d</span>`;
-              else badge = `<span class="bg-slate-100 text-slate-700 font-semibold text-[11px] px-2 py-0.5 rounded-full">Faltam ${diffDays}d</span>`;
-
-              return `<tr>
-                <td class="py-2.5 px-2 font-semibold">${new Date(b.transaction_date + 'T00:00:00').toLocaleDateString('pt-BR')}</td>
-                <td class="py-2.5 px-2">${badge}</td>
-                <td class="py-2.5 px-2 font-medium text-slate-800">${b.description || 'Boleto'}</td>
-                <td class="py-2.5 px-2 text-right font-bold text-amber-800">${formatBRL(b.amount)}</td>
-                <td class="py-2.5 px-2 text-right">
-                  <div class="inline-flex items-center gap-1.5 justify-end">
-                    <button onclick="payScheduledBoleto('${b.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded">✓ Pagar</button>
-                    <button onclick="deleteFinanceTx('${b.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-[11px] font-semibold px-2 py-1 rounded">🗑️</button>
-                  </div>
-                </td>
-              </tr>`;
-            }).join('')
-          : '<tr><td colspan="5" class="py-3 text-center text-slate-400 text-xs">Nenhum boleto agendado pendente.</td></tr>';
-      }
-
+               const { data: txs } = await query;
       let inc = 0, exp = 0;
       (txs || []).forEach(t => {
         if (t.category === 'boleto_pendente') return;
@@ -1533,21 +1494,10 @@ window.openOrderDetails = openOrderDetails;
       const visibleTxs = (txs || []).filter(t => {
         if (t.category === 'boleto_pendente') return false;
         if (Number(t.amount || 0) <= 0) return false;
-            window.payScheduledBoleto = async function(id) {
-      if (!confirm('Confirmar pagamento deste boleto hoje? O valor passará a contar nas Saídas do caixa na data de hoje.')) return;
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const { error } = await sb.from('financial_transactions').update({
-        category: 'boleto_pago',
-        transaction_date: todayStr
-      }).eq('id', id);
-      if (error) return alert('Erro ao baixar boleto: ' + error.message);
-      loadFinanceData();
-      loadDashboardData();
-    };
-
         if (typeFilter !== 'all' && t.type !== typeFilter) return false;
         return true;
       });
+
 
 
       document.getElementById('finance-table-body').innerHTML = visibleTxs.length
@@ -1620,7 +1570,7 @@ window.openOrderDetails = openOrderDetails;
       loadDashboardData();
     };
 
-    async function loadBoletos() {
+       async function loadBoletos() {
       const { data: list } = await sb.from('boletos').select('*').order('due_date', { ascending: true });
       const boletos = list || [];
 
@@ -1642,7 +1592,7 @@ window.openOrderDetails = openOrderDetails;
             badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-100 text-red-700">VENCIDO há ${Math.abs(diffDays)} dia(s)!</span>`;
             alerts.push(`<li><strong>VENCIDO (${due.toLocaleDateString('pt-BR')}):</strong> ${b.supplier} — ${formatBRL(val)}</li>`);
           } else if (diffDays === 0) {
-            badge = '<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-600 text-white">VENCE HOJE!</span>';
+            badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-600 text-white">VENCE HOJE!</span>`;
             alerts.push(`<li><strong>VENCE HOJE:</strong> ${b.supplier} — ${formatBRL(val)}</li>`);
           } else if (diffDays <= 5) {
             badge = `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800">Vence em ${diffDays} dia(s)</span>`;
@@ -1652,24 +1602,30 @@ window.openOrderDetails = openOrderDetails;
           }
         }
 
-        const actionBtn = b.status === 'pending'
-          ? `<button onclick="payBoleto('${b.id}')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded font-medium">Dar Baixa</button>`
-          : `<button onclick="deleteBoleto('${b.id}')" class="text-xs text-slate-400 hover:text-red-600 px-1">Excluir</button>`;
+        const actionBtns = `<div class="inline-flex items-center gap-1.5 justify-end">
+          <button onclick="editBoleto('${b.id}')" title="Editar Boleto" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded font-semibold">✏️</button>
+          ${b.status === 'pending'
+            ? `<button onclick="payBoleto('${b.id}')" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded font-medium">Dar Baixa</button>`
+            : ''}
+          <button onclick="deleteBoleto('${b.id}')" title="Excluir Boleto" class="text-xs bg-red-100 hover:bg-red-200 text-red-700 px-2 py-1 rounded font-semibold">🗑️</button>
+        </div>`;
 
         return `<tr class="${b.status === 'pending' && diffDays <= 0 ? 'bg-red-50/60' : ''}">
           <td class="py-2.5 px-2 font-medium">${due.toLocaleDateString('pt-BR')}</td>
-          <td class="py-2.5 px-2"><strong>${b.supplier}</strong>${b.description ? `<span class="block text-xs text-slate-500">${b.description}</span>` : ''}</td>
           <td class="py-2.5 px-2">${badge}</td>
+          <td class="py-2.5 px-2"><strong>${b.supplier}</strong>${b.description ? `<span class="block text-xs text-slate-500">${b.description}</span>` : ''}</td>
           <td class="py-2.5 px-2 text-right font-semibold">${formatBRL(val)}</td>
-          <td class="py-2.5 px-2 text-right whitespace-nowrap">${actionBtn}</td>
+          <td class="py-2.5 px-2 text-right whitespace-nowrap">${actionBtns}</td>
         </tr>`;
       }).join('');
 
       const tbody = document.getElementById('boletos-table-body');
       if (tbody) tbody.innerHTML = rowsHtml || '<tr><td colspan="5" class="py-4 text-center text-slate-400">Nenhum boleto cadastrado.</td></tr>';
 
-      const totalEl = document.getElementById('bol-pending-total');
-      if (totalEl) totalEl.textContent = `A Pagar: ${formatBRL(pendingTotal)}`;
+      const totalEl1 = document.getElementById('bol-pending-total');
+      if (totalEl1) totalEl1.textContent = `A Pagar: ${formatBRL(pendingTotal)}`;
+      const totalEl2 = document.getElementById('boletos-pending-total');
+      if (totalEl2) totalEl2.textContent = `Total a Pagar: ${formatBRL(pendingTotal)}`;
 
       const alertBox = document.getElementById('boleto-alerts-container');
       const alertList = document.getElementById('boleto-alerts-list');
@@ -1682,6 +1638,30 @@ window.openOrderDetails = openOrderDetails;
         }
       }
     }
+
+    window.editBoleto = async function(id) {
+      const { data: b } = await sb.from('boletos').select('*').eq('id', id).single();
+      if (!b) return;
+      const newSup = prompt('Fornecedor:', b.supplier || '');
+      if (newSup === null) return;
+      const newDesc = prompt('Descrição / Parcela:', b.description || '');
+      if (newDesc === null) return;
+      const newValStr = prompt('Valor (R$):', formatMoneyInputStr(Number(b.amount || 0)));
+      if (newValStr === null) return;
+      const newDue = prompt('Data de Vencimento (AAAA-MM-DD):', b.due_date || '');
+      if (newDue === null) return;
+
+      const { error } = await sb.from('boletos').update({
+        supplier: newSup.trim(),
+        description: newDesc.trim(),
+        amount: parseMoneyBR(newValStr),
+        due_date: newDue.trim()
+      }).eq('id', id);
+
+      if (error) return alert('Erro ao editar boleto: ' + error.message);
+      loadBoletos();
+    };
+
 
     document.getElementById('boleto-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
