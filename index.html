@@ -1042,14 +1042,263 @@ window.openOrderDetails = openOrderDetails;
       window.print();
     }
 
-      function shareOrderPDF() {
-      if (!prepareOrderReceiptData()) return;
-      const oldTitle = document.title;
-      const safeName = (activeOrderFull.customer_name || 'Cliente').trim().replace(/\s+/g, '_');
-      document.title = `Orcamento_${safeName}`;
-      window.print();
-      setTimeout(() => { document.title = oldTitle; }, 1000);
+        async function shareOrderPDF() {
+      if (!activeOrderFull) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        return alert('Aguarde 2 segundos a biblioteca de PDF carregar e clique novamente.');
+      }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const summary = cachedOrders.find(o => (o.order_id || o.id) === activeOrderId);
+      const docStatus = activeOrderFull.status || summary?.status;
+      const docTypeMap = {
+        quote: 'ORÇAMENTO',
+        pending: 'PEDIDO • ORDEM DE SERVIÇO',
+        in_progress: 'ORDEM DE SERVIÇO (EM PRODUÇÃO)',
+        completed: 'PEDIDO CONCLUÍDO • OS',
+        cancelled: 'PEDIDO CANCELADO'
+      };
+      const docTitle = docTypeMap[docStatus] || 'PEDIDO • ORDEM DE SERVIÇO';
+      const dateStr = `Data: ${new Date().toLocaleDateString('pt-BR')}`;
+
+      // 1. CABEÇALHO PRETO / VERMELHO / BRANCO
+      doc.setFillColor(0, 0, 0);
+      doc.rect(0, 0, 210, 34, 'F');
+      doc.setFillColor(220, 38, 38);
+      doc.rect(0, 34, 210, 1.5, 'F');
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(18);
+      doc.setTextColor(255, 255, 255);
+      doc.text('M', 28, 13);
+      doc.setTextColor(220, 38, 38);
+      doc.text('A', 34.5, 13);
+
+      doc.setFont('times', 'italic');
+      doc.setFontSize(20);
+      doc.setTextColor(255, 255, 255);
+      doc.text('Mônica ambientes', 14, 22);
+
+      doc.setDrawColor(220, 38, 38);
+      doc.setLineWidth(0.5);
+      doc.line(14, 27, 30, 27);
+      doc.line(42, 27, 58, 27);
+      doc.setDrawColor(255, 255, 255);
+      doc.rect(32.5, 24.5, 7, 2.2);
+      doc.rect(31.5, 25.5, 1, 2);
+      doc.rect(39.5, 25.5, 1, 2);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(255, 255, 255);
+      doc.text(docTitle, 196, 15, { align: 'right' });
+      doc.setFontSize(10);
+      doc.setTextColor(248, 113, 113);
+      doc.text(dateStr, 196, 22, { align: 'right' });
+
+      // 2. QUADRO DO CLIENTE E PREVISÃO DE ENTREGA
+      const rawDet = activeOrderFull.details || '';
+      const linesDet = rawDet.split('\n');
+      const firstLine = linesDet[0] || '';
+      const hasCustHeader = /CPF\/CNPJ:|Endereço:|Tel:/i.test(firstLine);
+      const custExtra = hasCustHeader ? firstLine.trim() : '';
+      const cleanTechDetails = (hasCustHeader ? linesDet.slice(1).join('\n').trim() : rawDet.trim()) || 'Conforme combinado.';
+      const sellerLine = activeOrderFull.seller_name ? `Vendedor(a): ${activeOrderFull.seller_name}` : '';
+      const dueStr = activeOrderFull.due_date ? new Date(activeOrderFull.due_date + 'T00:00:00').toLocaleDateString('pt-BR') : 'A combinar';
+
+      const extraWrapped = custExtra ? doc.splitTextToSize(custExtra, 125) : [];
+      const boxH = 18 + (extraWrapped.length * 4) + (sellerLine ? 4.5 : 0);
+
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(226, 232, 240);
+      doc.roundedRect(14, 41, 182, boxH, 2, 2, 'FD');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7);
+      doc.setTextColor(100, 116, 139);
+      doc.text('CLIENTE', 18, 46.5);
+      doc.text('PREVISÃO DE ENTREGA', 192, 46.5, { align: 'right' });
+
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.text(String(activeOrderFull.customer_name || ''), 18, 52);
+      doc.setFontSize(10);
+      doc.text(dueStr, 192, 52, { align: 'right' });
+
+      let curY = 56.5;
+      if (extraWrapped.length) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(51, 65, 85);
+        doc.text(extraWrapped, 18, curY);
+        curY += extraWrapped.length * 4;
+      }
+      if (sellerLine) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text(sellerLine, 18, curY);
+      }
+
+      // 3. TABELA DE ITENS
+      let y = 41 + boxH + 6;
+      doc.setFillColor(0, 0, 0);
+      doc.rect(14, y, 182, 8, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('ITEM', 17, y + 5.3);
+      doc.text('DESCRIÇÃO DO SERVIÇO / PRODUTO', 31, y + 5.3);
+      doc.text('QTD', 130, y + 5.3, { align: 'center' });
+      doc.text('UNITÁRIO', 163, y + 5.3, { align: 'right' });
+      doc.text('TOTAL', 193, y + 5.3, { align: 'right' });
+      y += 8;
+
+      const rawDesc = activeOrderFull.product_description || '';
+      const rawItems = rawDesc.split(/\s*\+\s*/).filter(Boolean);
+      rawItems.forEach((itemStr, idx) => {
+        const m = itemStr.match(/^(\d+)x\s+(.+?)(?:\s*\(R\$\s*([\d.,]+)\))?$/i);
+        const qty = m ? Number(m[1]) : 1;
+        const name = m ? m[2].trim() : itemStr.trim();
+        const unit = m && m[3] ? parseMoneyBR(m[3]) : (rawItems.length === 1 ? Number(activeOrderFull.total_price || 0) : 0);
+        const sub = qty * unit;
+
+        const nameLines = doc.splitTextToSize(name, 90);
+        const rowH = Math.max(8, nameLines.length * 4.5 + 3.5);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text(String(idx + 1).padStart(2, '0'), 17, y + 5.2);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text(nameLines, 31, y + 5.2);
+
+        doc.setFont('helvetica', 'normal');
+        doc.text(String(qty), 130, y + 5.2, { align: 'center' });
+        doc.text(unit > 0 ? formatBRL(unit) : '-', 163, y + 5.2, { align: 'right' });
+
+        doc.setFont('helvetica', 'bold');
+        doc.text(sub > 0 ? formatBRL(sub) : '-', 193, y + 5.2, { align: 'right' });
+
+        doc.setDrawColor(226, 232, 240);
+        doc.line(14, y + rowH, 196, y + rowH);
+        y += rowH;
+      });
+
+      // 4. DETALHES TÉCNICOS / OBSERVAÇÕES
+      y += 6;
+      const techLines = doc.splitTextToSize(cleanTechDetails, 172);
+      const techBoxH = Math.max(15, techLines.length * 4.2 + 9);
+      doc.setFillColor(248, 250, 252);
+      doc.rect(14, y, 182, techBoxH, 'F');
+      doc.setFillColor(220, 38, 38);
+      doc.rect(14, y, 1.5, techBoxH, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(51, 65, 85);
+      doc.text('DETALHES TÉCNICOS / OBSERVAÇÕES', 19, y + 5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(techLines, 19, y + 10);
+      y += techBoxH + 6;
+
+      // 5. FORMA DE PAGAMENTO E RESUMO FINANCEIRO
+      if (currentUserRole === 'owner' && summary) {
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.5);
+        doc.line(14, y, 196, y);
+        y += 5;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('FORMA DE PAGAMENTO', 14, y + 2);
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        const payLines = doc.splitTextToSize(activeOrderFull.payment_terms || 'Conforme combinado.', 105);
+        doc.text(payLines, 14, y + 7);
+
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(130, y - 1, 66, 22, 2, 2, 'FD');
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Total:', 134, y + 4.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text(formatBRL(summary.total_price), 192, y + 4.5, { align: 'right' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(4, 120, 87);
+        doc.text('Pago:', 134, y + 10.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text(formatBRL(summary.total_paid), 192, y + 10.5, { align: 'right' });
+
+        doc.setDrawColor(203, 213, 225);
+        doc.line(134, y + 13, 192, y + 13);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text('Restante:', 134, y + 18.5);
+        doc.text(formatBRL(summary.balance_due), 192, y + 18.5, { align: 'right' });
+      }
+
+      // 6. ASSINATURAS
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.3);
+      doc.line(24, 252, 92, 252);
+      doc.line(118, 252, 186, 252);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(71, 85, 105);
+      doc.text('Assinatura Vendedor(a)', 58, 257, { align: 'center' });
+      doc.text('Assinatura Cliente', 152, 257, { align: 'center' });
+
+      // 7. RODAPÉ OFICIAL (CNPJ PRIMEIRO, TELEFONE, E-MAIL E ENDEREÇO)
+      doc.setFillColor(220, 38, 38);
+      doc.rect(0, 272, 210, 1.5, 'F');
+      doc.setFillColor(0, 0, 0);
+      doc.rect(0, 273.5, 210, 23.5, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text('CNPJ: 12.466.870/0001-30', 14, 281.5);
+      doc.text('Tel / WhatsApp: (62) 3314-2985', 14, 288.5);
+
+      doc.setFont('helvetica', 'normal');
+      doc.text('E-mail: monicaambientes2@gmail.com', 196, 281.5, { align: 'right' });
+      doc.text('Av. JK, nº 3.370, Jardim Eldorado - Anápolis - GO', 196, 288.5, { align: 'right' });
+
+      // 8. GERAR ARQUIVO PDF REAL, ABRIR E COMPARTILHAR/BAIXAR
+      const safeName = (activeOrderFull.customer_name || 'Cliente').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      const fileName = `Orcamento_${safeName}.pdf`;
+      const pdfBlob = doc.output('blob');
+      const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+
+      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        try {
+          await navigator.share({
+            files: [pdfFile],
+            title: fileName,
+            text: `Segue o documento da Mônica Ambientes - ${activeOrderFull.customer_name}`
+          });
+          return;
+        } catch (e) {}
+      }
+
+      const blobUrl = URL.createObjectURL(pdfBlob);
+      window.open(blobUrl, '_blank');
+      doc.save(fileName);
     }
+
 
 
 
