@@ -607,10 +607,33 @@
           </div>
 
           <div class="grid md:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-medium mb-1">Forma de Pagamento (sai no PDF)</label>
-              <input type="text" id="order-payment-terms" placeholder="Ex: Entrada R$ 2.000 + 6x no cartão" class="w-full border rounded-lg p-2 bg-white">
+                     <div>
+            <label class="block font-medium mb-1">Condição de Pagamento (sai no PDF)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="order-pay-type" onchange="updateOrderPaymentText('order')" class="border rounded-lg p-2 bg-white text-sm font-medium">
+                <option value="PIX à Vista">PIX à Vista</option>
+                <option value="Cartão de Crédito">Cartão de Crédito</option>
+                <option value="Entrada + Cartão">Entrada + Cartão</option>
+                <option value="Entrada + Entrega">Entrada + Na Entrega</option>
+                <option value="Dinheiro / Débito">Dinheiro / Débito</option>
+                <option value="Boleto Bancário">Boleto Bancário</option>
+                <option value="Personalizado">Outro (Digitar)</option>
+              </select>
+              <select id="order-pay-installments" onchange="updateOrderPaymentText('order')" class="border rounded-lg p-2 bg-white text-sm">
+                <option value="1x (À vista)">1x (À vista)</option>
+                <option value="2x">2x sem juros</option>
+                <option value="3x">3x sem juros</option>
+                <option value="4x">4x sem juros</option>
+                <option value="5x">5x sem juros</option>
+                <option value="6x">6x sem juros</option>
+                <option value="8x">8x</option>
+                <option value="10x">10x</option>
+                <option value="12x">12x</option>
+              </select>
             </div>
+            <input type="text" id="order-payment-terms" value="PIX à Vista" placeholder="Resumo da forma de pagamento no PDF" class="w-full border rounded-lg p-2 bg-slate-50 text-xs font-semibold text-slate-700 mt-1.5">
+          </div>
+
             <div>
               <label class="block font-medium mb-1">Entrega</label>
               <input type="date" id="order-due-date" class="w-full border rounded-lg p-2">
@@ -682,10 +705,33 @@
           </div>
 
           <div class="grid md:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-medium mb-1">Forma de Pagamento (sai no PDF)</label>
-              <input type="text" id="edit-payment-terms" placeholder="Ex: Entrada R$ 2.000 + 6x no cartão" class="w-full border rounded-lg p-2.5 bg-white">
+                    <div>
+            <label class="block font-medium mb-1">Condição de Pagamento (sai no PDF)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="edit-pay-type" onchange="updateOrderPaymentText('edit')" class="border rounded-lg p-2 bg-white text-sm font-medium">
+                <option value="Personalizado">Manter / Personalizado</option>
+                <option value="PIX à Vista">PIX à Vista</option>
+                <option value="Cartão de Crédito">Cartão de Crédito</option>
+                <option value="Entrada + Cartão">Entrada + Cartão</option>
+                <option value="Entrada + Entrega">Entrada + Na Entrega</option>
+                <option value="Dinheiro / Débito">Dinheiro / Débito</option>
+                <option value="Boleto Bancário">Boleto Bancário</option>
+              </select>
+              <select id="edit-pay-installments" onchange="updateOrderPaymentText('edit')" class="border rounded-lg p-2 bg-white text-sm">
+                <option value="1x (À vista)">1x (À vista)</option>
+                <option value="2x">2x sem juros</option>
+                <option value="3x">3x sem juros</option>
+                <option value="4x">4x sem juros</option>
+                <option value="5x">5x sem juros</option>
+                <option value="6x">6x sem juros</option>
+                <option value="8x">8x</option>
+                <option value="10x">10x</option>
+                <option value="12x">12x</option>
+              </select>
             </div>
+            <input type="text" id="edit-payment-terms" placeholder="Resumo da forma de pagamento no PDF" class="w-full border rounded-lg p-2 bg-white text-xs font-semibold text-slate-700 mt-1.5">
+          </div>
+
             <div>
               <label class="block font-bold text-slate-800 mb-1">Soma Total dos Valores (R$)</label>
              <input type="text" inputmode="numeric" readonly id="edit-total-price" required class="w-full border-2 border-amber-400 rounded-lg p-2.5 text-base font-bold text-slate-900 bg-amber-50/50">
@@ -1407,6 +1453,32 @@ window.openOrderDetails = openOrderDetails;
        
     
     }
+    function updateOrderPaymentText(prefix) {
+      const typeEl = document.getElementById(`${prefix}-pay-type`);
+      const instEl = document.getElementById(`${prefix}-pay-installments`);
+      const outEl = document.getElementById(`${prefix}-payment-terms`);
+      if (!typeEl || !instEl || !outEl) return;
+
+      const type = typeEl.value;
+      const inst = instEl.value;
+      if (type === 'Personalizado') return;
+
+      const sinalEl = prefix === 'order' ? document.getElementById('order-initial-paid') : null;
+      const sinalVal = sinalEl ? parseMoneyBR(sinalEl.value) : 0;
+
+      if (type === 'PIX à Vista' || type === 'Dinheiro / Débito') {
+        outEl.value = `${type}`;
+      } else if (type === 'Entrada + Cartão') {
+        const entradaTxt = sinalVal > 0 ? `Entrada de ${formatBRL(sinalVal)} + ` : 'Entrada + ';
+        outEl.value = `${entradaTxt}Saldo em ${inst} no Cartão de Crédito`;
+      } else if (type === 'Entrada + Entrega') {
+        const entradaTxt = sinalVal > 0 ? `Entrada de ${formatBRL(sinalVal)} + ` : 'Entrada + ';
+        outEl.value = `${entradaTxt}Saldo restante na entrega`;
+      } else {
+        outEl.value = `${type} em ${inst}`;
+      }
+    }
+    window.updateOrderPaymentText = updateOrderPaymentText;
 
     function toggleEditOrder() {
       const form = document.getElementById('edit-order-form');
