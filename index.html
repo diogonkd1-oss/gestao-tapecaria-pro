@@ -566,26 +566,27 @@
   </div>
 
             <!-- MODAL: NOVO PEDIDO -->
-  <div id="new-order-modal" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50 overflow-y-auto">
-    <div class="bg-white rounded-xl shadow-xl w-full max-w-5xl p-6 my-8">
+  <div id="new-order-modal" class="hidden fixed inset-0 bg-slate-900/60 flex items-start justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-5xl p-6 my-4">
       <div class="flex justify-between items-center border-b pb-3 mb-4">
         <h3 class="text-lg font-bold text-slate-900">Abrir Nova Ordem de Serviço</h3>
-        <button onclick="closeNewOrderModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        <button onclick="closeNewOrderModal()" class="text-slate-400 hover:text-slate-700 text-2xl font-bold leading-none">&times;</button>
       </div>
-        <form id="new-order-form" class="space-y-4 text-sm">
-      <!-- BLOCO 1: DADOS DO CLIENTE E ATENDIMENTO -->
-      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">👤 1. Dados do Cliente e Atendimento</span>
-          <label class="text-xs font-semibold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-100">
-            <input type="checkbox" id="is-new-customer" onchange="toggleCustomerMode()" class="rounded text-amber-600"> Novo cliente
-          </label>
-        </div>
+      <form id="new-order-form" class="space-y-4 text-sm">
+        <!-- BLOCO 1: DADOS DO CLIENTE E ATENDIMENTO -->
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">👤 1. Dados do Cliente e Atendimento</span>
+            <label class="text-xs font-bold text-amber-900 bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-300 flex items-center gap-1.5 cursor-pointer hover:bg-amber-200 shadow-xs">
+              <input type="checkbox" id="is-new-customer" onchange="toggleCustomerMode()" class="rounded text-amber-600"> + Cadastrar Novo Cliente
+            </label>
+          </div>
 
-        <div id="existing-customer-box">
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Selecionar Cliente Cadastrado</label>
-          <select id="order-customer-select" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white font-medium"></select>
-        </div>
+          <div id="existing-customer-box">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Selecionar Cliente Cadastrado</label>
+            <select id="order-customer-select" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white font-medium"></select>
+          </div>
+
 
         <div id="new-customer-box" class="hidden grid md:grid-cols-2 gap-3">
           <input type="text" id="new-cust-name" placeholder="Nome completo *" class="border border-slate-300 rounded-lg p-2.5 bg-white">
