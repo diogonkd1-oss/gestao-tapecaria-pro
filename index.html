@@ -572,96 +572,138 @@
         <h3 class="text-lg font-bold text-slate-900">Abrir Nova Ordem de Serviço</h3>
         <button onclick="closeNewOrderModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
       </div>
-      <form id="new-order-form" class="space-y-4 text-sm">
-        <div class="bg-slate-50 p-3 rounded-lg border space-y-3">
-          <div class="flex justify-between items-center">
-            <label class="font-semibold text-slate-700">Dados do Cliente</label>
-            <label class="text-xs flex items-center gap-1 cursor-pointer"><input type="checkbox" id="is-new-customer" onchange="toggleCustomerMode()"> Novo cliente</label>
-          </div>
-          <div id="existing-customer-box"><select id="order-customer-select" class="w-full border rounded-lg p-2 bg-white"></select></div>
-                  <div id="new-customer-box" class="hidden grid md:grid-cols-2 gap-3">
-            <input type="text" id="new-cust-name" placeholder="Nome completo *" class="border rounded-lg p-2 bg-white">
-            <input type="text" id="new-cust-phone" placeholder="Telefone / WhatsApp" class="border rounded-lg p-2 bg-white">
-            <input type="text" id="new-cust-cpf" placeholder="CPF ou CNPJ" class="border rounded-lg p-2 bg-white">
-            <input type="text" id="new-cust-address" placeholder="Endereço completo (Rua, Nº, Bairro, Cidade)" class="border rounded-lg p-2 bg-white">
-          </div>
+        <form id="new-order-form" class="space-y-4 text-sm">
+      <!-- BLOCO 1: DADOS DO CLIENTE E ATENDIMENTO -->
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">👤 1. Dados do Cliente e Atendimento</span>
+          <label class="text-xs font-semibold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-slate-200 flex items-center gap-1.5 cursor-pointer hover:bg-slate-100">
+            <input type="checkbox" id="is-new-customer" onchange="toggleCustomerMode()" class="rounded text-amber-600"> Novo cliente
+          </label>
+        </div>
 
-        </div>          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Vendeu (Vendedor/a)</label>
-            <input type="text" id="order-seller" placeholder="Ex: Mônica / Diógenes" class="w-full border rounded-lg p-2 text-sm">
+        <div id="existing-customer-box">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Selecionar Cliente Cadastrado</label>
+          <select id="order-customer-select" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white font-medium"></select>
+        </div>
+
+        <div id="new-customer-box" class="hidden grid md:grid-cols-2 gap-3">
+          <input type="text" id="new-cust-name" placeholder="Nome completo *" class="border border-slate-300 rounded-lg p-2.5 bg-white">
+          <input type="text" id="new-cust-phone" placeholder="Telefone / WhatsApp" class="border border-slate-300 rounded-lg p-2.5 bg-white">
+          <input type="text" id="new-cust-cpf" placeholder="CPF ou CNPJ" class="border border-slate-300 rounded-lg p-2.5 bg-white">
+          <input type="text" id="new-cust-address" placeholder="Endereço completo (Rua, Nº, Bairro, Cidade)" class="border border-slate-300 rounded-lg p-2.5 bg-white">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Quem Vendeu (Vendedor/a)</label>
+          <input type="text" id="order-seller" list="sellers-datalist" placeholder="Selecione ou digite o nome (Ex: Mônica / Diógenes)" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white">
+          <datalist id="sellers-datalist">
+            <option value="Mônica">
+            <option value="Diógenes">
+            <option value="Annie Kelly">
+          </datalist>
+        </div>
+      </div>
+
+      <!-- BLOCO 2: ITENS, ENTREGA E ESPECIFICAÇÃO TÉCNICA -->
+      <div class="bg-amber-50/40 p-4 rounded-xl border border-amber-200 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-amber-200/80 pb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">🛋️ 2. Itens, Entrega e Especificação Técnica</span>
+          <button type="button" onclick="addNewOrderItemRow()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-3 py-1.5 rounded-lg border border-amber-300">+ Adicionar Item</button>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-500 px-1">
+          <span class="col-span-6">Descrição do Item / Serviço *</span>
+          <span class="col-span-2 text-center">Qtd.</span>
+          <span class="col-span-3 text-right">Valor Unit. (R$)</span>
+          <span class="col-span-1"></span>
+        </div>
+        <div id="new-items-list" class="space-y-2"></div>
+        <input type="hidden" id="order-desc">
+
+        <div class="grid md:grid-cols-3 gap-3 pt-2 border-t border-amber-200/70">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Previsão de Entrega</label>
+            <input type="date" id="order-due-date" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white">
           </div>
-
-                 <div class="bg-amber-50/40 p-3.5 rounded-lg border border-amber-200 space-y-2.5">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-              <label class="text-xs font-bold uppercase text-slate-700">Itens / Serviços do Pedido e Valores Unitários *</label>
-              <button type="button" onclick="addNewOrderItemRow()" class="text-xs bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold px-3 py-1 rounded">+ Adicionar Item</button>
-            </div>
-            <div class="grid grid-cols-12 gap-2 text-[11px] font-bold uppercase text-slate-400 px-1">
-              <span class="col-span-6">Descrição do Item / Serviço</span>
-              <span class="col-span-2 text-center">Qtd.</span>
-              <span class="col-span-3 text-right">Valor Unit. (R$)</span>
-              <span class="col-span-1"></span>
-            </div>
-            <div id="new-items-list" class="space-y-2"></div>
-            <input type="hidden" id="order-desc">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Detalhes Técnicos / Observações de Fabricação</label>
+            <textarea id="order-details" rows="2" placeholder="Tecido, cor, medidas, costura, acabamento..." class="w-full border border-slate-300 rounded-lg p-2 bg-white"></textarea>
           </div>
+        </div>
+      </div>
 
-          <div class="grid md:grid-cols-2 gap-3">
-                     <div>
-            <label class="block font-medium mb-1">Condição de Pagamento (sai no PDF)</label>
-            <div class="grid grid-cols-2 gap-2">
-              <select id="order-pay-type" onchange="updateOrderPaymentText('order')" class="border rounded-lg p-2 bg-white text-sm font-medium">
-                <option value="PIX à Vista">PIX à Vista</option>
-                <option value="Cartão de Crédito">Cartão de Crédito</option>
-                <option value="Entrada + Cartão">Entrada + Cartão</option>
-                <option value="Entrada + Entrega">Entrada + Na Entrega</option>
-                <option value="Dinheiro / Débito">Dinheiro / Débito</option>
-                <option value="Boleto Bancário">Boleto Bancário</option>
-                <option value="Personalizado">Outro (Digitar)</option>
-              </select>
-                         <select id="order-pay-installments" onchange="updateOrderPaymentText('order', true)" class="border rounded-lg p-2 bg-white text-sm">
-                <option value="1x (À vista)">1x (À vista)</option>
-                <option value="2x sem juros">2x sem juros</option>
-                <option value="3x sem juros">3x sem juros</option>
-                <option value="4x sem juros">4x sem juros</option>
-                <option value="5x sem juros">5x sem juros</option>
-                <option value="6x sem juros">6x sem juros</option>
-                <option value="7x sem juros">7x sem juros</option>
-                <option value="8x sem juros">8x sem juros</option>
-                <option value="9x sem juros">9x sem juros</option>
-                <option value="10x sem juros">10x sem juros</option>
-                <option value="11x sem juros">11x sem juros</option>
-                <option value="12x sem juros">12x sem juros</option>
-              </select>
+      <!-- BLOCO 3: FECHAMENTO FINANCEIRO E MATERIAIS -->
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3">
+        <div class="border-b border-slate-200 pb-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">💳 3. Fechamento Financeiro e Pagamento</span>
+        </div>
 
-            </div>
-            <input type="text" id="order-payment-terms" value="PIX à Vista" placeholder="Resumo da forma de pagamento no PDF" class="w-full border rounded-lg p-2 bg-slate-50 text-xs font-semibold text-slate-700 mt-1.5">
+        <div class="grid md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-800 mb-1">Soma Total dos Valores (R$) *</label>
+            <input type="text" inputmode="numeric" readonly id="order-total-price" required class="w-full border-2 border-amber-400 bg-amber-50/50 rounded-lg p-2.5 text-base font-bold text-slate-900">
           </div>
-
-            <div>
-              <label class="block font-medium mb-1">Entrega</label>
-              <input type="date" id="order-due-date" class="w-full border rounded-lg p-2">
-            </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Sinal Pago / Entrada (R$)</label>
+            <input type="text" inputmode="numeric" id="order-deposit" oninput="updateOrderPaymentText('order')" placeholder="0,00" class="w-full border border-slate-300 rounded-lg p-2.5 text-base font-semibold text-emerald-700 bg-white money-mask">
           </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Status Inicial</label>
+            <select id="order-status" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white font-medium">
+              <option value="pending">Pendente</option>
+              <option value="in_progress">Em Produção</option>
+              <option value="quote">Orçamento</option>
+              <option value="completed">Concluído</option>
+            </select>
+          </div>
+        </div>
 
-        <div><label class="block font-medium mb-1">Detalhes Técnicos</label><textarea id="order-details" rows="2" class="w-full border rounded-lg p-2"></textarea></div>
-        <div class="border-t pt-3">
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+          <label class="block text-xs font-bold text-slate-700">Condição de Pagamento (sai formatada no PDF)</label>
+          <div class="grid md:grid-cols-2 gap-2.5">
+            <select id="order-pay-type" onchange="updateOrderPaymentText('order')" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white text-sm font-medium">
+              <option value="PIX à Vista">PIX à Vista</option>
+              <option value="Cartão de Crédito">Cartão de Crédito</option>
+              <option value="Entrada + Cartão">Entrada + Cartão</option>
+              <option value="Entrada + Entrega">Entrada + Na Entrega</option>
+              <option value="Dinheiro / Débito">Dinheiro / Débito</option>
+              <option value="Boleto Bancário">Boleto Bancário</option>
+              <option value="Personalizado">Outro (Digitar livremente)</option>
+            </select>
+            <select id="order-pay-installments" onchange="updateOrderPaymentText('order', true)" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white text-sm">
+              <option value="1x (À vista)">1x (À vista)</option>
+              <option value="2x sem juros">2x sem juros</option>
+              <option value="3x sem juros">3x sem juros</option>
+              <option value="4x sem juros">4x sem juros</option>
+              <option value="5x sem juros">5x sem juros</option>
+              <option value="6x sem juros">6x sem juros</option>
+              <option value="7x sem juros">7x sem juros</option>
+              <option value="8x sem juros">8x sem juros</option>
+              <option value="9x sem juros">9x sem juros</option>
+              <option value="10x sem juros">10x sem juros</option>
+              <option value="11x sem juros">11x sem juros</option>
+              <option value="12x sem juros">12x sem juros</option>
+            </select>
+          </div>
+          <input type="text" id="order-payment-terms" value="PIX à Vista" placeholder="Resumo da forma de pagamento no PDF" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white text-xs font-semibold text-slate-800">
+        </div>
+
+        <div class="border-t border-slate-200 pt-3">
           <div class="flex justify-between items-center mb-2">
-            <label class="font-semibold text-slate-700">Materiais Utilizados</label>
-            <button type="button" onclick="addMaterialRow()" class="text-xs bg-slate-200 px-2.5 py-1 rounded font-medium">+ Adicionar Material</button>
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-600">📦 Materiais Utilizados (Custo Interno)</label>
+            <button type="button" onclick="addMaterialRow()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 rounded-lg font-semibold border border-slate-300">+ Adicionar Material</button>
           </div>
           <div id="order-materials-list" class="space-y-2"></div>
         </div>
-        <div class="grid grid-cols-3 gap-3 border-t pt-3">
-          <div><label class="block font-medium mb-1">Status</label><select id="order-status" class="w-full border rounded-lg p-2 bg-white"><option value="pending">Pendente</option><option value="in_progress">Em Produção</option><option value="quote">Orçamento</option></select></div>
-                    <div><label class="block font-bold text-slate-800 mb-1">Soma Total dos Valores (R$) *</label><input type="text" inputmode="numeric" readonly id="order-total-price" placeholder="0,00" required class="w-full border-2 border-amber-400 rounded-lg p-2 font-bold text-slate-900 bg-amber-50/50"></div>
-            <div><label class="block font-medium mb-1">Sinal Pago (R$)</label><input type="text" inputmode="numeric" id="order-deposit" placeholder="0,00" class="w-full border rounded-lg p-2 money-mask"></div>
-  </div>
-        <div class="flex justify-end gap-3 pt-4 border-t">
-          <button type="button" onclick="closeNewOrderModal()" class="px-4 py-2 rounded-lg border">Cancelar</button>
-          <button type="submit" id="save-order-btn" class="px-5 py-2 rounded-lg bg-amber-600 text-white font-semibold">Salvar Pedido</button>
-        </div>
-      </form>
+      </div>
+
+      <div class="flex justify-end gap-3 pt-2">
+        <button type="button" onclick="closeNewOrderModal()" class="px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-medium text-slate-700">Cancelar</button>
+        <button type="submit" id="save-order-btn" class="px-6 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold shadow-sm">Salvar Pedido</button>
+      </div>
+    </form>
+
     </div>
   </div>
 
@@ -1476,7 +1518,7 @@ window.openOrderDetails = openOrderDetails;
       if (type === 'Personalizado') return;
 
       const totalEl = document.getElementById(prefix === 'order' ? 'order-total-price' : 'edit-total-price');
-      const sinalEl = prefix === 'order' ? document.getElementById('order-initial-paid') : null;
+      const sinalEl = prefix === 'order' ? document.getElementById('order-deposit') : null;
       const totalVal = totalEl ? parseMoneyBR(totalEl.value) : 0;
       const sinalVal = sinalEl ? parseMoneyBR(sinalEl.value) : 0;
       const numParc = parseInt(inst, 10) || 1;
