@@ -1379,8 +1379,15 @@ window.openOrderDetails = openOrderDetails;
       const fileName = `Orcamento_${safeName}.pdf`;
       const pdfBlob = doc.output('blob');
 
-      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      if (isMobile && navigator.canShare) {
+          const blobUrl = URL.createObjectURL(pdfBlob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      if (navigator.canShare) {
         const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
         if (navigator.canShare({ files: [pdfFile] })) {
           try {
@@ -1389,21 +1396,13 @@ window.openOrderDetails = openOrderDetails;
               title: fileName,
               text: `Documento Mônica Ambientes - ${activeOrderFull.customer_name}`
             });
-            return;
           } catch (e) {}
         }
       }
-
-      const blobUrl = URL.createObjectURL(pdfBlob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
     }
     window.shareOrderPDF = shareOrderPDF;
+
 
 
 
