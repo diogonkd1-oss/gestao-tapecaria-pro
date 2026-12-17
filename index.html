@@ -1277,27 +1277,36 @@ window.openOrderDetails = openOrderDetails;
       doc.text('E-mail: monicaambientes2@gmail.com', 196, 281.5, { align: 'right' });
       doc.text('Av. JK, nº 3.370, Jardim Eldorado - Anápolis - GO', 196, 288.5, { align: 'right' });
 
-      // 8. GERAR ARQUIVO PDF REAL, ABRIR E COMPARTILHAR/BAIXAR
+          // 8. DOWNLOAD DIRETO E COMPARTILHAMENTO DO ARQUIVO PDF
       const safeName = (activeOrderFull.customer_name || 'Cliente').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
       const fileName = `Orcamento_${safeName}.pdf`;
       const pdfBlob = doc.output('blob');
-      const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
 
-      if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-        try {
-          await navigator.share({
-            files: [pdfFile],
-            title: fileName,
-            text: `Segue o documento da Mônica Ambientes - ${activeOrderFull.customer_name}`
-          });
-          return;
-        } catch (e) {}
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      if (isMobile && navigator.canShare) {
+        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+        if (navigator.canShare({ files: [pdfFile] })) {
+          try {
+            await navigator.share({
+              files: [pdfFile],
+              title: fileName,
+              text: `Documento Mônica Ambientes - ${activeOrderFull.customer_name}`
+            });
+            return;
+          } catch (e) {}
+        }
       }
 
       const blobUrl = URL.createObjectURL(pdfBlob);
-      window.open(blobUrl, '_blank');
-      doc.save(fileName);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
     }
+    window.shareOrderPDF = shareOrderPDF;
 
 
 
