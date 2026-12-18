@@ -1770,8 +1770,14 @@ window.openOrderDetails = openOrderDetails;
         `• Clique em CANCELAR para apagar apenas o registro duplicado mantendo o Total atual (${formatBRL(activeOrderFull.total_price)}).`
       );
 
-      allLines.splice(realIdx, 1);
-      const newTotal = restoreTotal ? Number(activeOrderFull.total_price || 0) + discVal : Number(activeOrderFull.total_price || 0);
+           allLines.splice(realIdx, 1);
+      let itemsSum = 0;
+      (activeOrderFull.product_description || '').split(/\s*\+\s*/).filter(Boolean).forEach(s => {
+        const im = s.match(/^(\d+)x\s+.+?\(R\$\s*([\d.,]+)\)/i);
+        if (im) itemsSum += Number(im[1]) * parseMoneyBR(im[2]);
+      });
+      const candidateTotal = Number(activeOrderFull.total_price || 0) + discVal;
+      const newTotal = restoreTotal ? (itemsSum > 0 ? Math.min(itemsSum, candidateTotal) : candidateTotal) : Number(activeOrderFull.total_price || 0);
 
       const { error } = await sb.from('manufacturing_orders').update({
         total_price: newTotal,
