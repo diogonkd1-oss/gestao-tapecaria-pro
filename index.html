@@ -66,19 +66,19 @@
       <!-- CORPO DO DOCUMENTO -->
       <div class="px-8 py-6 space-y-5">
         <!-- DADOS DO CLIENTE E ENTREGA -->
-        <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 flex flex-wrap justify-between items-center gap-4 text-sm">
-          <div>
-            <span class="text-[11px] uppercase text-slate-500 font-bold block">Cliente</span>
+               <div class="bg-slate-50 border border-slate-200 rounded-lg p-4 grid grid-cols-3 gap-4 items-start text-sm">
+          <div class="col-span-2 space-y-0.5">
+            <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold block">Cliente</span>
             <p id="print-customer" class="font-bold text-base text-slate-900"></p>
-                        <p id="print-customer-extra" class="text-xs text-slate-700 mt-0.5"></p>
-
-            <p id="print-seller-line" class="text-xs text-slate-600 mt-0.5"></p>
+            <div id="print-customer-extra" class="text-xs text-slate-700 space-y-0.5"></div>
+            <p id="print-seller-line" class="text-xs text-slate-500 pt-0.5"></p>
           </div>
           <div class="text-right">
-            <span class="text-[11px] uppercase text-slate-500 font-bold block">Previsão de Entrega</span>
-            <p id="print-due-date" class="font-bold text-base text-slate-900"></p>
+            <span class="text-[10px] uppercase tracking-wider text-slate-500 font-bold block">Previsão de Entrega</span>
+            <p id="print-due-date" class="font-bold text-base text-slate-900 mt-0.5"></p>
           </div>
         </div>
+
 
         <!-- TABELA DE ITENS (ESTILO ORÇAMENTO) -->
         <div>
@@ -1087,11 +1087,24 @@ window.openOrderDetails = openOrderDetails;
       const firstLine = linesDet[0] || '';
       const hasCustHeader = /CPF\/CNPJ:|Endereço:|Tel:/i.test(firstLine);
 
-      const extraEl = document.getElementById('print-customer-extra');
+          const extraEl = document.getElementById('print-customer-extra');
       if (extraEl) {
-        extraEl.textContent = hasCustHeader ? firstLine.trim() : '';
-        extraEl.classList.toggle('hidden', !hasCustHeader);
+        if (hasCustHeader) {
+          const cpfM = firstLine.match(/CPF\/CNPJ:\s*([^•\n]+)/i);
+          const telM = firstLine.match(/Tel:\s*([^•\n]+)/i);
+          const addrM = firstLine.match(/Endereço:\s*([^•\n]+)/i);
+          const htmlLines = [];
+          if (cpfM) htmlLines.push(`<p><strong>CPF/CNPJ:</strong> ${cpfM[1].trim()}</p>`);
+          if (telM) htmlLines.push(`<p><strong>Telefone:</strong> ${telM[1].trim()}</p>`);
+          if (addrM) htmlLines.push(`<p><strong>Endereço:</strong> ${addrM[1].trim()}</p>`);
+          extraEl.innerHTML = htmlLines.length ? htmlLines.join('') : `<p>${firstLine.trim()}</p>`;
+          extraEl.classList.remove('hidden');
+        } else {
+          extraEl.innerHTML = '';
+          extraEl.classList.add('hidden');
+        }
       }
+
 
       const cleanTechDetails = hasCustHeader ? linesDet.slice(1).join('\n').trim() : rawDet.trim();
       document.getElementById('print-details').textContent = cleanTechDetails || 'Conforme combinado.';
