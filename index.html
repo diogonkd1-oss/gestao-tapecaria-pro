@@ -1194,18 +1194,29 @@ window.openOrderDetails = openOrderDetails;
       doc.setTextColor(248, 113, 113);
       doc.text(dateStr, 196, 22, { align: 'right' });
 
-      // 2. QUADRO DO CLIENTE E PREVISÃO DE ENTREGA
+         // 2. QUADRO DO CLIENTE E PREVISÃO DE ENTREGA
       const rawDet = activeOrderFull.details || '';
       const linesDet = rawDet.split('\n');
       const firstLine = linesDet[0] || '';
       const hasCustHeader = /CPF\/CNPJ:|Endereço:|Tel:/i.test(firstLine);
-      const custExtra = hasCustHeader ? firstLine.trim() : '';
       const cleanTechDetails = (hasCustHeader ? linesDet.slice(1).join('\n').trim() : rawDet.trim()) || 'Conforme combinado.';
       const sellerLine = activeOrderFull.seller_name ? `Vendedor(a): ${activeOrderFull.seller_name}` : '';
       const dueStr = activeOrderFull.due_date ? new Date(activeOrderFull.due_date + 'T00:00:00').toLocaleDateString('pt-BR') : 'A combinar';
 
-      const extraWrapped = custExtra ? doc.splitTextToSize(custExtra, 125) : [];
-      const boxH = 18 + (extraWrapped.length * 4) + (sellerLine ? 4.5 : 0);
+      const cpfMatch = firstLine.match(/CPF\/CNPJ:\s*([^•\n]+)/i);
+      const telMatch = firstLine.match(/Tel:\s*([^•\n]+)/i);
+      const addrMatch = firstLine.match(/Endereço:\s*([^•\n]+)/i);
+
+      const clientLines = [];
+      if (cpfMatch) clientLines.push(`CPF/CNPJ: ${cpfMatch[1].trim()}`);
+      if (telMatch) clientLines.push(`Tel: ${telMatch[1].trim()}`);
+      if (addrMatch) {
+        const wrappedAddr = doc.splitTextToSize(`Endereço: ${addrMatch[1].trim()}`, 125);
+        clientLines.push(...wrappedAddr);
+      }
+      if (sellerLine) clientLines.push(sellerLine);
+
+      const boxH = 18 + (clientLines.length * 4.3);
 
       doc.setFillColor(248, 250, 252);
       doc.setDrawColor(226, 232, 240);
@@ -1223,20 +1234,16 @@ window.openOrderDetails = openOrderDetails;
       doc.setFontSize(10);
       doc.text(dueStr, 192, 52, { align: 'right' });
 
-      let curY = 56.5;
-      if (extraWrapped.length) {
+      let curY = 56.8;
+      clientLines.forEach((line, i) => {
+        const isLastSeller = sellerLine && i === clientLines.length - 1;
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(51, 65, 85);
-        doc.text(extraWrapped, 18, curY);
-        curY += extraWrapped.length * 4;
-      }
-      if (sellerLine) {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(100, 116, 139);
-        doc.text(sellerLine, 18, curY);
-      }
+        doc.setFontSize(8.2);
+        doc.setTextColor(isLastSeller ? 100 : 51, isLastSeller ? 116 : 65, isLastSeller ? 139 : 85);
+        doc.text(line, 18, curY);
+        curY += 4.3;
+      });
+
 
       // 3. TABELA DE ITENS
       let y = 41 + boxH + 6;
@@ -1627,7 +1634,7 @@ window.openOrderDetails = openOrderDetails;
       if (error) return alert(error.message);
       e.target.reset(); await loadDashboardData(); openOrderDetails(activeOrderId);
     });
-          document.getElementById('discount-form')?.addEventListener('submit', async (e) => {
+            document.getElementById('discount-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!activeOrderFull) return;
       const discVal = parseMoneyBR(document.getElementById('det-discount-amount').value);
@@ -1637,7 +1644,7 @@ window.openOrderDetails = openOrderDetails;
 
       const newTotal = currentTotal - discVal;
       const oldDetails = (activeOrderFull.details || '').trim();
-      const note = `Desconto concedido: ${formatBRL(discVal)}`;
+      const note = `Desconto concedido: ${formatBRL(discVal)} (Total ajustado para ${formatBRL(newTotal)})`;
       const updatedDetails = oldDetails ? `${oldDetails}\n${note}` : note;
 
       const { error } = await sb.from('manufacturing_orders').update({
@@ -1648,8 +1655,11 @@ window.openOrderDetails = openOrderDetails;
       if (error) return alert('Erro ao aplicar desconto: ' + error.message);
       document.getElementById('det-discount-amount').value = '';
       await loadDashboardData();
+      if (typeof loadSalesData === 'function') await loadSalesData();
+      if (typeof loadFinanceData === 'function') await loadFinanceData();
       openOrderDetails(activeOrderFull.id);
     });
+
 
 
     document.getElementById('upload-photo-form').addEventListener('submit', async (e) => {
