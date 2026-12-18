@@ -1342,10 +1342,16 @@ window.openOrderDetails = openOrderDetails;
         y += rowH;
       });
 
-      // 4. DETALHES TÉCNICOS / OBSERVAÇÕES
-      y += 6;
-      const techLines = doc.splitTextToSize(cleanTechDetails, 172);
-      const techBoxH = Math.max(15, techLines.length * 4.2 + 9);
+          // 4. DETALHES TÉCNICOS / OBSERVAÇÕES (sem linhas de desconto acumuladas)
+      y += 4;
+      const pureTechText = cleanTechDetails
+        .split('\n')
+        .filter(l => !/^Desconto concedido:/i.test(l.trim()))
+        .join('\n')
+        .trim() || 'Conforme combinado.';
+      const techLines = doc.splitTextToSize(pureTechText, 174);
+      const lineStep = techLines.length > 14 ? 3.5 : 4.0;
+      const techBoxH = Math.max(13, techLines.length * lineStep + 7.5);
       doc.setFillColor(248, 250, 252);
       doc.rect(14, y, 182, techBoxH, 'F');
       doc.setFillColor(220, 38, 38);
@@ -1354,13 +1360,18 @@ window.openOrderDetails = openOrderDetails;
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(51, 65, 85);
-      doc.text('DETALHES TÉCNICOS / OBSERVAÇÕES', 19, y + 5);
+      doc.text('DETALHES TÉCNICOS / OBSERVAÇÕES', 19, y + 4.5);
 
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
+      doc.setFontSize(techLines.length > 14 ? 7.8 : 8.3);
       doc.setTextColor(30, 41, 59);
-      doc.text(techLines, 19, y + 10);
-      y += techBoxH + 6;
+      let ty = y + 9;
+      techLines.forEach(tl => {
+        doc.text(tl, 19, ty);
+        ty += lineStep;
+      });
+      y += techBoxH + 4;
+
 
       // 5. FORMA DE PAGAMENTO E RESUMO FINANCEIRO
       if (currentUserRole === 'owner' && summary) {
