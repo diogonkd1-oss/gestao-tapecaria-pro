@@ -819,6 +819,10 @@
             <input type="text" inputmode="numeric" id="det-discount-amount" placeholder="Desconto (R$) 0,00" required class="border border-amber-300 rounded-lg p-2 bg-white w-40 money-mask">
             <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2 rounded-lg">Aplicar Desconto</button>
           </form>
+            <div id="order-discounts-box" class="hidden pt-2 border-t border-amber-200">
+              <span class="text-xs font-bold uppercase text-amber-900 block mb-1.5">Descontos Concedidos neste Pedido:</span>
+              <div id="order-discounts-list" class="space-y-1.5"></div>
+            </div>
 
                 <div class="pt-2 border-t border-emerald-200">
           <span class="text-xs font-semibold text-emerald-900 block mb-1">Pagamentos Registrados:</span>
@@ -1011,8 +1015,41 @@ window.openOrderDetails = openOrderDetails;
         const subEl = document.getElementById('det-subtitle');
         if (subEl) subEl.textContent = `${subEl.textContent} • ${firstModalLine.trim()}`;
       }
-      const cleanModalNotes = hasModalCust ? modalLines.slice(1).join('\n').trim() : rawModalDet.trim();
-      document.getElementById('det-notes').textContent = cleanModalNotes || 'Sem observações.';
+           const bodyLines = hasModalCust ? modalLines.slice(1) : modalLines;
+      const discountItems = [];
+      const techOnlyLines = [];
+
+      bodyLines.forEach((line, idx) => {
+        const dm = line.trim().match(/^Desconto concedido:\s*R\$\s*([\d.,]+)(.*)$/i);
+        if (dm) {
+          discountItems.push({ index: idx, amount: parseMoneyBR(dm[1]), raw: line.trim() });
+        } else if (line.trim()) {
+          techOnlyLines.push(line);
+        }
+      });
+
+      document.getElementById('det-notes').textContent = techOnlyLines.join('\n').trim() || 'Sem observações.';
+
+      const discBox = document.getElementById('order-discounts-box');
+      const discList = document.getElementById('order-discounts-list');
+      if (discBox && discList) {
+        if (discountItems.length > 0) {
+          discBox.classList.remove('hidden');
+          discList.innerHTML = discountItems.map((d, i) => `
+            <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 text-xs">
+              <span class="font-semibold text-amber-900">Desconto #${i + 1}: <strong>${formatBRL(d.amount)}</strong></span>
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" onclick="editOrderDiscount(${d.index})" class="bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded font-semibold">✏️ Editar</button>
+                <button type="button" onclick="deleteOrderDiscount(${d.index})" class="bg-red-100 hover:bg-red-200 text-red-700 px-2 py-0.5 rounded font-semibold">🗑️ Excluir</button>
+              </div>
+            </div>
+          `).join('');
+        } else {
+          discBox.classList.add('hidden');
+          discList.innerHTML = '';
+        }
+      }
+
 
       if (currentUserRole === 'owner') {
         document.getElementById('det-total-price').textContent = formatBRL(summary.total_price ?? fullOrder.total_price ?? 0);
@@ -1367,16 +1404,18 @@ window.openOrderDetails = openOrderDetails;
         doc.text(formatBRL(summary.balance_due), 192, y + 18.5, { align: 'right' });
       }
 
-      // 6. ASSINATURAS
-      doc.setDrawColor(100, 116, 139);
-      doc.setLineWidth(0.3);
-      doc.line(24, 252, 92, 252);
-      doc.line(118, 252, 186, 252);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(71, 85, 105);
-      doc.text('Assinatura Vendedor(a)', 58, 257, { align: 'center' });
-      doc.text('Assinatura Cliente', 152, 257, { align: 'center' });
+     // 6. ASSINATURAS
+ const sigY = Math.max(252, y + 32);
+ doc.setDrawColor(100, 116, 139);
+ doc.setLineWidth(0.3);
+ doc.line(24, sigY, 92, sigY);
+ doc.line(118, sigY, 186, sigY);
+ doc.setFont('helvetica', 'normal');
+ doc.setFontSize(8.5);
+ doc.setTextColor(71, 85, 105);
+ doc.text('Assinatura Vendedor(a)', 58, sigY + 5, { align: 'center' });
+ doc.text('Assinatura Cliente', 152, sigY + 5, { align: 'center' });
+
 
       // 7. RODAPÉ OFICIAL (CNPJ PRIMEIRO, TELEFONE, E-MAIL E ENDEREÇO)
       doc.setFillColor(220, 38, 38);
@@ -1673,6 +1712,67 @@ window.openOrderDetails = openOrderDetails;
       openOrderDetails(activeOrderFull.id);
     });
 
+    window.editOrderDiscount = async function(bodyLineIndex) {
+      if (!activeOrderFull) return;
+      const allLines = (activeOrderFull.details || '').split('\n');
+      const hasHeader = /CPF\/CNPJ:|Endereço:|Tel:/i.test(allLines[0] || '');
+      const realIdx = hasHeader ? bodyLineIndex + 1 : bodyLineIndex;
+      const targetLine = allLines[realIdx] || '';
+      const m = targetLine.match(/^Desconto concedido:\s*R\$\s*([\d.,]+)/i);
+      if (!m) return;
+
+      const oldVal = parseMoneyBR(m[1]);
+      const newValStr = prompt('Novo valor do desconto (R$):', formatMoneyInputStr(oldVal));
+      if (newValStr === null) return;
+      const newVal = parseMoneyBR(newValStr);
+      if (newVal <= 0) return alert('Informe um valor válido.');
+
+      const diff = oldVal - newVal;
+      const newTotal = Math.max(0, Number(activeOrderFull.total_price || 0) + diff);
+      allLines[realIdx] = `Desconto concedido: ${formatBRL(newVal)} (Total ajustado para ${formatBRL(newTotal)})`;
+
+      const { error } = await sb.from('manufacturing_orders').update({
+        total_price: newTotal,
+        details: allLines.join('\n').trim()
+      }).eq('id', activeOrderFull.id);
+
+      if (error) return alert('Erro ao editar desconto: ' + error.message);
+      await loadDashboardData();
+      if (typeof loadSalesData === 'function') await loadSalesData();
+      if (typeof loadFinanceData === 'function') await loadFinanceData();
+      openOrderDetails(activeOrderFull.id);
+    };
+
+    window.deleteOrderDiscount = async function(bodyLineIndex) {
+      if (!activeOrderFull) return;
+      const allLines = (activeOrderFull.details || '').split('\n');
+      const hasHeader = /CPF\/CNPJ:|Endereço:|Tel:/i.test(allLines[0] || '');
+      const realIdx = hasHeader ? bodyLineIndex + 1 : bodyLineIndex;
+      const targetLine = allLines[realIdx] || '';
+      const m = targetLine.match(/^Desconto concedido:\s*R\$\s*([\d.,]+)/i);
+      if (!m) return;
+
+      const discVal = parseMoneyBR(m[1]);
+      const restoreTotal = confirm(
+        `Deseja devolver ${formatBRL(discVal)} ao Total do pedido?\n\n` +
+        `• Clique em OK para excluir o desconto e somar ${formatBRL(discVal)} de volta ao Total.\n` +
+        `• Clique em CANCELAR para apagar apenas o registro duplicado mantendo o Total atual (${formatBRL(activeOrderFull.total_price)}).`
+      );
+
+      allLines.splice(realIdx, 1);
+      const newTotal = restoreTotal ? Number(activeOrderFull.total_price || 0) + discVal : Number(activeOrderFull.total_price || 0);
+
+      const { error } = await sb.from('manufacturing_orders').update({
+        total_price: newTotal,
+        details: allLines.join('\n').trim()
+      }).eq('id', activeOrderFull.id);
+
+      if (error) return alert('Erro ao excluir desconto: ' + error.message);
+      await loadDashboardData();
+      if (typeof loadSalesData === 'function') await loadSalesData();
+      if (typeof loadFinanceData === 'function') await loadFinanceData();
+      openOrderDetails(activeOrderFull.id);
+    };
 
 
     document.getElementById('upload-photo-form').addEventListener('submit', async (e) => {
